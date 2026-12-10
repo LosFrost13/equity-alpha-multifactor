@@ -6,7 +6,7 @@ It runs on **real data**, following the brief:
 * **Universe:** the 600 largest US-listed companies that file with the SEC (foreign filers, SPACs and funds excluded). Each month the fund holds the **top 500 by market cap** that pass a liquidity filter.
 * **Prices:** 10 years of daily prices from Yahoo Finance, Dec 2016 – Dec 2026.
 * **Fundamentals:** taken from **SEC EDGAR filings as first reported, each used only from its filing date**.
-* **Macro data:** the code reads FRED series (T-bill rate, yield curve, credit spread). The runs below use a flat 2% cash rate until the FRED download is enabled.
+* **Macro data:** FRED series. The 3-month T-bill sets the cash and financing rate each day, and the yield curve (10y−2y) and credit spread (Baa−10y) define macro regimes for the signal tests.
 
 ![NAV](reports/figures/nav.png)
 
@@ -16,19 +16,20 @@ $100m NAV, monthly rebalance, out-of-sample from Jan 2020. Every model and desig
 
 | Strategy | Period | Net Sharpe | CAGR | Vol | Max DD |
 |---|---|---|---|---|---|
-| **Optimised (primary, equal-weight factor forecast)** | 2020–2026 | **0.25** | 4.4% | 11.5% | −24.1% |
-| Optimised (primary) | Development 2020–24 | 0.30 | 5.0% | 11.9% | −14.5% |
-| Optimised (primary) | **Locked holdout 2025–26** | **0.13** | 2.8% | 10.4% | −17.1% |
-| Optimised, 5-day participation execution | 2020–2026 | 0.47 | 6.8% | 11.0% | −20.5% |
-| Optimised, 5-day participation execution | Locked holdout 2025–26 | 0.32 | 4.8% | 10.1% | −14.3% |
-| Benchmark: equal-weight factor quintile L/S* | 2020–2026 | 0.09 | 2.3% | 12.0% | −17.8% |
+| **Optimised (primary, equal-weight factor forecast)** | 2020–2026 | **0.26** | 5.3% | 11.5% | −22.1% |
+| Optimised (primary) | Development 2020–24 | 0.30 | 5.5% | 11.9% | −14.1% |
+| Optimised (primary) | **Locked holdout 2025–26** | **0.13** | 4.8% | 10.3% | −15.6% |
+| Optimised, 5-day participation execution | 2020–2026 | 0.47 | 7.7% | 11.0% | −18.4% |
+| Optimised, 5-day participation execution | Locked holdout 2025–26 | 0.32 | 6.8% | 10.1% | −12.8% |
+| Benchmark: equal-weight factor quintile L/S* | 2020–2026 | 0.09 | 3.3% | 12.0% | −15.9% |
 
-\*Because the chosen forecast is the equal-weight factor score, the "unconstrained model quintile" benchmark is the same portfolio here. CAGR includes 2% a year of interest on cash. Sharpe is measured on returns in excess of that rate.
+\*Because the chosen forecast is the equal-weight factor score, the "unconstrained model quintile" benchmark is the same portfolio here. CAGR includes interest on cash at the T-bill rate (about 0% in 2020–21, 4–5% from 2023). Sharpe is measured on returns in excess of that rate.
 
 ### What the real data says
 * **No single signal is reliably significant in US large caps over 2020–2024.** None of the 34 clears |t| > 2. The strongest are small size (t = 1.7), gross profitability (1.6) and ROE (1.4). Value and low-leverage signals point the wrong way (book-to-market t = −1.3). See `reports/signal_report.csv`.
 * **Machine learning did not help.** On development data Ridge and Elastic Net had *negative* out-of-sample ICs (−0.014), and LightGBM −0.005. The simple equal-weight score (IC +0.006) was chosen on development data only, as the brief requires.
-* **The portfolio machinery adds the value.** Using the same weak score, the optimiser lifts the Sharpe from 0.09 (naive quintile portfolio) to 0.25, and to 0.47 with 5-day participation trading. Trading costs fall from $22.7m to $16.5m, and to $11.0m with participation. Stock-specific returns contributed +$39m. Momentum exposure cost −$11m.
+* **The portfolio machinery adds the value.** Using the same weak score, the optimiser lifts the Sharpe from 0.09 (naive quintile portfolio) to 0.25, and to 0.47 with 5-day participation trading. Trading costs fall from $22.5m to $16.4m, and to $11.0m with participation. Stock-specific returns contributed +$38m. Momentum exposure cost −$12m.
+* **Macro regimes matter a little.** The average signal IC was +0.006 when the yield curve was inverted and about zero otherwise. It was +0.003 when credit spreads were tight and slightly negative when they were wide (`ic_curve_*` and `ic_credit_*` columns).
 * **The risk model works on real stocks.** Its covariance bias statistic is 0.99 (1.00 is perfect). A 252-day sample covariance scores 0.96 and Ledoit-Wolf shrinkage 0.95.
 * **Honest bottom line:** a positive but small and statistically weak edge, which held up in the holdout (0.13; 0.32 with participation). It shows the full institutional workflow on free data, and that the controls behave correctly when the alpha is thin, which is the normal case.
 
@@ -67,7 +68,7 @@ flowchart LR
 | Criterion | Result |
 |---|---|
 | No look-ahead leakage | Scrambling all future prices leaves every signal at *t* unchanged. Fundamentals are invisible before their filing date. Training labels are purged before each test block (unit-tested) |
-| Independently reconciled ledger | `reconcile.py` rebuilds positions, cash and NAV from the trade ledger with separate code: **max NAV difference 3×10⁻⁷ USD** over 17,870 real-data trades (and every benchmark) |
+| Independently reconciled ledger | `reconcile.py` rebuilds positions, cash and NAV from the trade ledger with separate code: **max NAV difference 1.5×10⁻⁷ USD** over 17,935 real-data trades (and every benchmark) |
 | Constraints verified at each rebalance | Checked on the *executed* book: **83/83 real-data rebalances pass**. In the simulated run, the one exception is a merger delisting on an execution day, which the audit flags automatically |
 | Out-of-sample net return, Sharpe, max DD, turnover, cost sensitivity | Table above, `reports/results.json`, `reports/cost_sensitivity.csv`. Average one-way monthly turnover is 58% |
 | Attribution closes | Daily components sum to the NAV change (max residual < 10⁻⁷ USD) |
@@ -142,7 +143,6 @@ reports/             generated results (committed so they can be read without ru
 * **Survivorship bias.** The universe is today's large caps. Companies that were delisted, acquired or fell out of the large-cap group before 2026 are missing, which flatters results. A production study would use CRSP plus a historical index-membership file.
 * **Fundamentals coverage.** Some companies changed SEC filer IDs or listed recently, so their history is short (582 of the 600 have enough data). Sectors come from SEC SIC codes, which are coarser than GICS. EBITDA uses operating income (EBIT), because D&A is not tagged uniformly. Banks lack gross-profit and revenue concepts, so those signals are neutral for them.
 * **Costs.** Borrow fees use a flat general-collateral rate because stock-loan data is not public.
-* **Macro data.** The FRED-based cash rate and macro-regime ICs switch on once `data/real/fred.csv` is downloaded. Until then a flat 2% cash rate is used.
 * Execution is simulated at daily closes. Intraday VWAP needs intraday data. The participation schedule approximates it with equal daily slices.
 * No analyst-revision data, so earnings surprise (SUE) stands in for sentiment.
 * Clarabel reports `optimal_inaccurate` on the 3/2-power impact cone. Objective values agree with a tight solve to about 10⁻⁶, and every solution is re-checked against the constraints.
