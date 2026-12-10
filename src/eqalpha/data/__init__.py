@@ -16,6 +16,9 @@ def load_data(cfg: DataConfig = DataConfig(), refresh: bool = False) -> dict:
     if cfg.source == "synthetic":
         from .synthetic import generate_market
         data = generate_market(cfg)
+    elif cfg.source == "real":
+        from .real import load_real
+        data = load_real(cfg)
     elif cfg.source == "yahoo":
         from .yahoo import load_yahoo
         data = load_yahoo(cfg)

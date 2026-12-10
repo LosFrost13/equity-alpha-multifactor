@@ -7,7 +7,7 @@
 | `prices` | date × ticker | close | Total-return close price (USD). NaN before listing and from the delisting date on |
 | `volume` | date × ticker | shares | Daily share volume |
 | `meta` | ticker | sector | One of 11 GICS-style sectors |
-| | | shares_out | Shares outstanding (constant in the synthetic market; NaN for Yahoo → dollar volume used as size proxy) |
+| | | shares_out | Shares outstanding: from SEC cover pages (dei), split-adjusted and known from the filing date (real); constant (synthetic) |
 | | | list_date / delist_date | First trading day / delisting day (NaT = still listed) |
 | | | delist_type, delist_return | `merger` (+15–35%) or `failure` (−30 to −60%); return booked on the delisting day |
 | | | borrow_fee, shortable | Annual stock-loan fee; False = cannot be shorted |

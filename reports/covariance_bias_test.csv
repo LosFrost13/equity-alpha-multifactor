@@ -1,4 +1,4 @@
 estimator,bias_stat,n
-sample_252d,1.0384,1500
-ledoit_wolf_252d,1.0296,1500
-factor_model,1.025,1500
+sample_252d,0.9703,3600
+ledoit_wolf_252d,0.9568,3600
+factor_model,0.9778,3600

@@ -43,10 +43,16 @@ def market_return(ret: pd.DataFrame, mcap: pd.DataFrame) -> pd.Series:
     return (ret * w).sum(axis=1) / w.sum(axis=1)
 
 
-def compute_signals(prices, volume, ret, mcap, sectors: pd.Series, fund: dict | None) -> dict:
-    """Return {signal_name: DataFrame(dates x tickers)} of raw oriented signals."""
+def compute_signals(prices, volume, ret, mcap, sectors: pd.Series, fund: dict | None,
+                    val_px: pd.DataFrame | None = None) -> dict:
+    """Return {signal_name: DataFrame(dates x tickers)} of raw oriented signals.
+
+    `prices` are total-return (dividend-adjusted) prices used for momentum and technicals;
+    `val_px` are split-adjusted traded prices used for valuation ratios and dollar volume
+    (they are on the same per-share basis as the fundamentals). Defaults to `prices`."""
     s: dict[str, pd.DataFrame] = {}
     px = prices
+    vp = prices if val_px is None else val_px
     lr = np.log1p(ret.fillna(0)).where(prices.notna())
 
     # ---- momentum -----------------------------------------------------------
@@ -62,7 +68,7 @@ def compute_signals(prices, volume, ret, mcap, sectors: pd.Series, fund: dict | 
     mkt = market_return(ret, mcap)
     beta, idio = rolling_beta(ret, mkt)
     vol63 = ret.rolling(63, min_periods=40).std()
-    dollar_vol = px * volume
+    dollar_vol = vp * volume
     s["low_beta"] = -beta
     s["low_vol"] = -vol63
     s["low_idio_vol"] = -idio
@@ -85,11 +91,11 @@ def compute_signals(prices, volume, ret, mcap, sectors: pd.Series, fund: dict | 
     # ---- fundamentals (point-in-time) --------------------------------------
     if fund is not None:
         f = fund
-        s["earnings_yield"] = f["eps_ttm"] / px
-        s["book_to_market"] = f["bvps"] / px
-        s["ebitda_ev"] = f["ebitda_ttm"] / (px + f["net_debt_ps"]).where(lambda x: x > 0)
-        s["fcf_yield"] = f["fcf_ttm"] / px
-        s["sales_yield"] = f["sales_ttm"] / px
+        s["earnings_yield"] = f["eps_ttm"] / vp
+        s["book_to_market"] = f["bvps"] / vp
+        s["ebitda_ev"] = f["ebitda_ttm"] / (vp + f["net_debt_ps"]).where(lambda x: x > 0)
+        s["fcf_yield"] = f["fcf_ttm"] / vp
+        s["sales_yield"] = f["sales_ttm"] / vp
         s["roe"] = f["eps_ttm"] / f["bvps"]
         s["roa"] = f["eps_ttm"] / f["assets_ps"]
         s["gross_profitability"] = f["gp_ttm"] / f["assets_ps"]

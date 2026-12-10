@@ -76,12 +76,16 @@ def pit_fundamentals(fund: pd.DataFrame, dates: pd.DatetimeIndex,
 
 
 def build_universe(prices: pd.DataFrame, volume: pd.DataFrame, meta: pd.DataFrame,
-                   cfg: DataConfig = DataConfig()) -> pd.DataFrame:
-    """Monthly membership (month-end rows, bool). Uses data up to each date only."""
+                   cfg: DataConfig = DataConfig(), mcap: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Monthly membership (month-end rows, bool). Uses data up to each date only.
+    `prices` here should be traded (split-adjusted) prices; `mcap` overrides the size measure."""
     adv = (prices * volume).rolling(63, min_periods=40).mean()
     hist_len = prices.notna().cumsum()
     shares = meta.set_index("ticker")["shares_out"].reindex(prices.columns)
-    size = prices * shares if shares.notna().any() else adv
+    if mcap is not None:
+        size = mcap.fillna(adv * 100)
+    else:
+        size = prices * shares if shares.notna().any() else adv
     month_ends = prices.groupby(prices.index.to_period("M")).apply(lambda x: x.index[-1])
     rows = {}
     for d in month_ends:

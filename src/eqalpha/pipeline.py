@@ -57,16 +57,21 @@ def build_dataset(cfg: Config = Config(), refresh: bool = False) -> Dataset:
 def assemble(raw: dict, cfg: Config = Config()) -> Dataset:
     """Turn raw prices/fundamentals into the point-in-time research dataset."""
     prices, volume, meta = raw["prices"], raw["volume"], raw["meta"]
+    val_px = raw.get("val_prices", prices)          # split-adjusted traded prices (real data)
     sectors = meta.set_index("ticker")["sector"]
     ret = daily_returns(prices, meta)
-    mcap = market_cap(prices, meta, volume)
-    universe = build_universe(prices, volume, meta, cfg.data)
+    if raw.get("shares_daily") is not None:         # point-in-time shares from SEC filings
+        mcap = val_px * raw["shares_daily"]
+        mcap = mcap.fillna((val_px * volume).rolling(63, min_periods=20).mean() * 100)
+    else:
+        mcap = market_cap(prices, meta, volume)
+    universe = build_universe(val_px, volume, meta, cfg.data, mcap=mcap)
     rebal = universe.index[universe.sum(axis=1) >= 50]
 
     fund = None
     if raw["fundamentals"] is not None:
         fund = pit_fundamentals(raw["fundamentals"], prices.index, prices.columns)
-    raw_sigs = compute_signals(prices, volume, ret, mcap, sectors, fund)
+    raw_sigs = compute_signals(prices, volume, ret, mcap, sectors, fund, val_px=val_px)
     uni = universe.loc[rebal]
     signals = {k: preprocess(v, uni, sectors, cfg.research.winsor_pct,
                              neutralize=k not in NO_NEUTRALIZE)
@@ -83,7 +88,7 @@ def assemble(raw: dict, cfg: Config = Config()) -> Dataset:
     return Dataset(prices=prices, volume=volume, returns=ret, mcap=mcap, meta=meta,
                    sectors=sectors, universe=universe, rebal_dates=rebal, signals=signals,
                    fwd=fwd, target=target,
-                   adv_usd=(prices * volume).rolling(63, min_periods=20).mean(),
+                   adv_usd=(val_px * volume).rolling(63, min_periods=20).mean(),
                    sigma_d=ret.rolling(63, min_periods=20).std(),
                    spread_bps=estimate_spread_bps(mcap), mkt=market_return(ret, mcap),
                    value_daily=raw_sigs.get("book_to_market",
