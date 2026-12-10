@@ -18,7 +18,7 @@
 
 7. **Execution and the ledger.** Signals are computed at the close, and trades happen at the next day's close (no same-bar cheating). Every fill records commission, half-spread and impact. Shorts pay borrow fees and cash earns interest. A separate reconciliation program rebuilds NAV from the trade ledger alone and agrees to a fraction of a cent.
 
-8. **Attribution.** Each day's P&L splits exactly into market, industry, style, stock-specific, financing, borrow and trading costs. On real data stock-specific returns were the biggest positive (+$39m). Momentum exposure cost −$12m, and trading costs were −$16m. Cash earns the actual T-bill rate from FRED.
+8. **Attribution.** Each day's P&L splits exactly into market, industry, style, stock-specific, financing, borrow and trading costs. On real data stock-specific returns were the biggest positive (+$38m). Momentum exposure cost −$12m, and trading costs were −$16m. Cash earns the actual T-bill rate from FRED.
 
 ## Likely interview questions
 * *Why is your real-data Sharpe only 0.26?* Classic factors were weak in US large caps over 2020–2024; none clears t > 2. I report it honestly rather than tuning until the backtest looks good, which is what a locked holdout is for. It held up out of sample (0.13 in the holdout, 0.32 with 5-day participation), and the optimiser beat the naive quintile portfolio (0.09) with the same forecasts.
