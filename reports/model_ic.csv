@@ -1,9 +1,9 @@
 model,period,ic_mean,ic_std,icir,t_stat,hit_rate,n
-ew,development_oos,0.008,0.1201,0.2314,0.7676,0.553,132
-ew,locked_holdout,-0.0066,0.1433,-0.1588,-0.215,0.5455,22
-ridge,development_oos,0.012,0.1376,0.3029,1.0046,0.5076,132
-ridge,locked_holdout,-0.0707,0.1841,-1.3311,-1.8023,0.3182,22
-enet,development_oos,0.0129,0.1334,0.3354,1.1125,0.5076,132
-enet,locked_holdout,-0.0812,0.2102,-1.3387,-1.8126,0.3182,22
-lgbm,development_oos,0.0028,0.1177,0.0838,0.278,0.4773,132
-lgbm,locked_holdout,-0.0194,0.152,-0.442,-0.5984,0.4091,22
+ew,development_oos,0.0059,0.1178,0.1733,0.3876,0.5333,60
+ew,locked_holdout,-0.0021,0.0923,-0.08,-0.1083,0.5,22
+ridge,development_oos,-0.0144,0.1313,-0.3801,-0.8499,0.4,60
+ridge,locked_holdout,-0.0274,0.0997,-0.9519,-1.2889,0.3182,22
+enet,development_oos,-0.014,0.1343,-0.36,-0.8049,0.4,60
+enet,locked_holdout,-0.0275,0.1002,-0.9502,-1.2866,0.3636,22
+lgbm,development_oos,-0.0054,0.1221,-0.1533,-0.3428,0.5,60
+lgbm,locked_holdout,-0.0132,0.1202,-0.3796,-0.514,0.4091,22

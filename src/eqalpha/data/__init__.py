@@ -8,8 +8,13 @@ from ..config import RAW_DIR, DataConfig
 
 def load_data(cfg: DataConfig = DataConfig(), refresh: bool = False) -> dict:
     """Load (and cache) the raw dataset for the configured source."""
+    if cfg.source == "real":                 # already read from local files in data/real/
+        from .real import load_real
+        return load_real(cfg)
+    import hashlib
     RAW_DIR.mkdir(parents=True, exist_ok=True)
-    cache = RAW_DIR / f"{cfg.source}_{cfg.seed}_{cfg.n_stocks}.pkl"
+    key = hashlib.md5(repr(cfg).encode()).hexdigest()[:8]
+    cache = RAW_DIR / f"{cfg.source}_{key}.pkl"
     if cache.exists() and not refresh:
         with open(cache, "rb") as fh:
             return pickle.load(fh)

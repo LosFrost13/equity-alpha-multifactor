@@ -33,6 +33,8 @@ def reconcile(res, ds, cfg) -> dict:
     delist_by_day = tr[tr["kind"] == "delist"].groupby("date")["notional"].sum().reindex(days).fillna(0.0)
     trade_by_day = cash_by_day + delist_by_day        # trades only (delist added before financing)
 
+    from .backtest import cash_rate_series
+    rate = cash_rate_series(ds, cfg).reindex(days).values
     cash = res.initial_nav
     navs = []
     pos_prev = np.zeros(len(cols))
@@ -40,7 +42,7 @@ def reconcile(res, ds, cfg) -> dict:
     for t, d in enumerate(days):
         cash += -delist_by_day.iloc[t]                # delisting proceeds (notional is -proceeds)
         mv_prev_pos = np.nan_to_num((pos_prev + delist_flows[t]) * P[t])
-        fin = cash * cfg.costs.cash_rate / 252
+        fin = cash * rate[t] / 252
         borrow = (np.where(mv_prev_pos < 0, -mv_prev_pos, 0) * fee).sum() / 252
         cash += fin - borrow + trade_by_day.iloc[t]
         pos_prev = positions.values[t]

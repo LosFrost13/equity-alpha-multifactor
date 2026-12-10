@@ -33,6 +33,16 @@ class BacktestResult:
     meta: dict = field(default_factory=dict)
 
 
+def cash_rate_series(ds, cfg: Config) -> pd.Series:
+    """Annual cash/financing rate per day: the 3-month T-bill (FRED DTB3) when macro data is
+    loaded, otherwise the flat rate in the config."""
+    flat = pd.Series(cfg.costs.cash_rate, index=ds.prices.index)
+    macro = getattr(ds, "macro", None)
+    if macro is None or "DTB3" not in macro:
+        return flat
+    return (macro["DTB3"].reindex(ds.prices.index).ffill() / 100).fillna(flat)
+
+
 class Backtester:
     def __init__(self, ds, rm, cfg: Config = Config()):
         self.ds, self.rm, self.cfg = ds, rm, cfg
@@ -45,6 +55,7 @@ class Backtester:
         self.delist_ret = meta["delist_return"].fillna(0.0).values
         self.adv_shares = ds.volume.rolling(63, min_periods=20).mean()
         self.industries = pd.get_dummies(ds.sectors.reindex(ds.prices.columns)).astype(float)
+        self.cash_rate = cash_rate_series(ds, cfg)
 
     # ------------------------------------------------------------------ targets
     def optimized_target(self, scores: pd.DataFrame, ic_prior: float = 0.03, cost_mult=1.0):
@@ -135,7 +146,8 @@ class Backtester:
             # 2. financing and borrow
             mv = np.nan_to_num(shares * px)
             short_mv = -mv[mv < 0].sum()
-            fin = cash * cc.cash_rate / 252
+            rate_t = float(self.cash_rate.loc[d])
+            fin = cash * rate_t / 252
             borrow = (np.where(mv < 0, -mv, 0) * (self.borrow_fee + cc.short_rebate_haircut)).sum() / 252
             cash += fin - borrow
             # 3. execute today's child orders at the close
@@ -172,7 +184,7 @@ class Backtester:
             hold[t] = shares
             daily.append({"date": d, "nav": nav, "cash": cash, "long_mv": mv[mv > 0].sum(),
                           "short_mv": mv[mv < 0].sum(), "commission": comm_t, "spread": spr_t,
-                          "impact": imp_t, "borrow": borrow, "financing": fin,
+                          "impact": imp_t, "borrow": borrow, "financing": fin, "cash_rate": rate_t,
                           "n_long": int((shares > 0).sum()), "n_short": int((shares < 0).sum())})
         daily = pd.DataFrame(daily).set_index("date")
         daily["ret"] = daily["nav"].pct_change().fillna(daily["nav"].iloc[0] / nav0 - 1)
@@ -188,7 +200,7 @@ def performance(daily: pd.DataFrame, rebalances: pd.DataFrame | None = None, nav
                 rf: float = 0.02) -> dict:
     """Sharpe is computed on returns in excess of the cash rate the book earns."""
     r = daily["ret"]
-    ex = r - rf / 252
+    ex = r - (daily["cash_rate"] if "cash_rate" in daily else rf) / 252
     ann = 252
     nav = daily["nav"]
     dd = nav / nav.cummax() - 1

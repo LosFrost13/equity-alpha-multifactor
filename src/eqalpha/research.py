@@ -77,13 +77,25 @@ def factor_correlation(signals: dict[str, pd.DataFrame]) -> pd.DataFrame:
     return pd.DataFrame(acc / max(n, 1), index=names, columns=names)
 
 
-def regime_ic(ic: pd.Series, market_fwd: pd.Series, market_vol: pd.Series) -> dict:
-    """IC conditional on market direction and volatility regime."""
+def regime_ic(ic: pd.Series, market_fwd: pd.Series, market_vol: pd.Series,
+              macro: pd.DataFrame | None = None) -> dict:
+    """IC conditional on market direction and volatility regime and, when FRED data is
+    loaded, on macro regimes known at the signal date: yield curve (10y-2y) inverted or not,
+    and credit spread (Baa - 10y Treasury) above or below its median."""
     ic = ic.dropna()
     up = market_fwd.reindex(ic.index) > 0
     hv = market_vol.reindex(ic.index) > market_vol.reindex(ic.index).median()
-    return {"ic_up_mkt": ic[up].mean(), "ic_down_mkt": ic[~up].mean(),
-            "ic_high_vol": ic[hv].mean(), "ic_low_vol": ic[~hv].mean()}
+    out = {"ic_up_mkt": ic[up].mean(), "ic_down_mkt": ic[~up].mean(),
+           "ic_high_vol": ic[hv].mean(), "ic_low_vol": ic[~hv].mean()}
+    if macro is not None:
+        m = macro.reindex(ic.index)
+        if "T10Y2Y" in m:
+            inv = m["T10Y2Y"] < 0
+            out.update({"ic_curve_inverted": ic[inv].mean(), "ic_curve_normal": ic[~inv].mean()})
+        if "BAA10Y" in m:
+            wide = m["BAA10Y"] > m["BAA10Y"].median()
+            out.update({"ic_credit_wide": ic[wide].mean(), "ic_credit_tight": ic[~wide].mean()})
+    return out
 
 
 def fama_macbeth_incremental(sig: pd.DataFrame, control: pd.DataFrame, fwd: pd.DataFrame) -> float:
@@ -126,7 +138,7 @@ def capacity_usd(sig: pd.DataFrame, adv_usd: pd.DataFrame, q: int = 5,
 
 
 def signal_report(signals_z: dict, fwd: dict, horizon: int, mkt_fwd, mkt_vol,
-                  adv_usd: pd.DataFrame, cost_bps_per_turn: float) -> pd.DataFrame:
+                  adv_usd: pd.DataFrame, cost_bps_per_turn: float, macro=None) -> pd.DataFrame:
     """One row per signal with every validation statistic."""
     from .factors import FAMILY_OF
     names = list(signals_z)
@@ -152,6 +164,6 @@ def signal_report(signals_z: dict, fwd: dict, horizon: int, mkt_fwd, mkt_vol,
                "capacity_usd_m": capacity_usd(sig, adv_usd, autocorr=ac) / 1e6}
         for h, f in fwd.items():
             row[f"ic_h{h}"] = ic_series(sig, f, "spearman").mean()
-        row.update(regime_ic(ic_s, mkt_fwd, mkt_vol))
+        row.update(regime_ic(ic_s, mkt_fwd, mkt_vol, macro))
         rows.append(row)
     return pd.DataFrame(rows).set_index("signal")

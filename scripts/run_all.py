@@ -51,9 +51,9 @@ def main():
     ap.add_argument("--refresh", action="store_true")
     args = ap.parse_args()
     if args.source == "real":
-        cfg = Config(data=replace(DataConfig(), source="real", start="2010-01-01", end="2026-12-10",
-                                  universe_size=150, min_adv_usd=20e6),
-                     model=replace(ModelConfig(), first_test_year=2014, holdout_start="2025-01-01"))
+        cfg = Config(data=replace(DataConfig(), source="real", start="2016-12-01", end="2026-12-10",
+                                  universe_size=500, min_adv_usd=10e6),
+                     model=replace(ModelConfig(), first_test_year=2020, holdout_start="2025-01-01"))
     else:
         cfg = Config(data=replace(DataConfig(), source=args.source))
     REP = REPORTS_DIR / "synthetic" if args.source == "synthetic" else REPORTS_DIR
@@ -76,7 +76,8 @@ def main():
     mkt_fwd = np.expm1(np.log1p(mkt_m).rolling(21).sum().shift(-21)).reindex(dev)
     mkt_vol = mkt_m.rolling(63).std().reindex(dev)
     rep = signal_report(sig_dev, fwd_dev, cfg.research.horizon, mkt_fwd, mkt_vol,
-                        ds.adv_usd, cost_bps_per_turn=float(ds.spread_bps.median().median() / 2 + 10))
+                        ds.adv_usd, cost_bps_per_turn=float(ds.spread_bps.median().median() / 2 + 10),
+                        macro=ds.macro)
     if ds.truth is not None:
         for latent in ["value", "quality", "drift", "growth"]:
             t = ds.truth[latent].loc[dev].where(ds.universe.loc[dev])

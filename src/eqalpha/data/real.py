@@ -3,8 +3,10 @@
 Files are produced by `scripts/fetch_real_data.py` into data/real/:
   prices.pkl      dict of DataFrames: "Adj Close", "Close", "Volume", "Stock Splits"
   sec/<T>.json.gz SEC XBRL company facts per ticker
+  fred.csv        FRED macro series: DTB3 (3-month T-bill, used as the cash/financing rate),
+                  T10Y2Y (yield-curve slope), BAA10Y (credit spread), VIXCLS (VIX)
 What this dataset is and is not:
-  * prices are real daily closes, 2010 - Dec 2026, dividend-adjusted for returns and
+  * prices are real daily closes, Dec 2016 - Dec 2026 (10 years), dividend-adjusted for returns and
     split-adjusted for valuation ratios;
   * fundamentals are real, as first reported, usable from their SEC filing date;
   * the ticker list is today's large caps, so firms that were delisted or shrank out of the
@@ -53,5 +55,7 @@ def load_real(cfg: DataConfig = DataConfig()) -> dict:
     meta["shares_out"] = np.nan
     meta["borrow_fee"] = 0.0025
     meta["shortable"] = True
-    return {"prices": adj, "val_prices": close, "volume": vol, "meta": meta,
+    fred = REAL_DIR / "fred.csv"
+    macro = pd.read_csv(fred, index_col=0, parse_dates=True) if fred.exists() else None
+    return {"macro": macro, "prices": adj, "val_prices": close, "volume": vol, "meta": meta,
             "fundamentals": fund.drop(columns=["shares_adj"]), "shares_daily": shares, "truth": None}

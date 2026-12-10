@@ -33,6 +33,7 @@ class Dataset:
     mkt: pd.Series                  # daily cap-weighted market return
     value_daily: pd.DataFrame       # raw book-to-market (or proxy) for the risk model
     truth: dict | None
+    macro: pd.DataFrame | None = None  # FRED series (daily, ffilled), real data only
 
 
 def estimate_spread_bps(mcap: pd.DataFrame) -> pd.DataFrame:
@@ -42,7 +43,9 @@ def estimate_spread_bps(mcap: pd.DataFrame) -> pd.DataFrame:
 
 def build_dataset(cfg: Config = Config(), refresh: bool = False) -> Dataset:
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-    cache = PROCESSED_DIR / f"dataset_{cfg.data.source}_{cfg.data.seed}.pkl"
+    import hashlib
+    key = hashlib.md5(repr(cfg.data).encode()).hexdigest()[:8]   # any data-config change -> new cache
+    cache = PROCESSED_DIR / f"dataset_{cfg.data.source}_{key}.pkl"
     if cache.exists() and not refresh:
         with open(cache, "rb") as fh:
             return pickle.load(fh)
@@ -93,4 +96,6 @@ def assemble(raw: dict, cfg: Config = Config()) -> Dataset:
                    spread_bps=estimate_spread_bps(mcap), mkt=market_return(ret, mcap),
                    value_daily=raw_sigs.get("book_to_market",
                                             -np.log1p(ret.fillna(0)).rolling(756, min_periods=252).sum()),
-                   truth=raw["truth"])
+                   truth=raw["truth"],
+                   macro=(raw["macro"].reindex(raw["macro"].index.union(prices.index)).ffill()
+                          .reindex(prices.index) if raw.get("macro") is not None else None))
